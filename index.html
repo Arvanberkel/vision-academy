@@ -27,6 +27,15 @@
      Script web app's doPost. This script is copied into the app page. -->
 <script id="va-bridge">
 (function () {
+  /* Safari hides the details of errors that come from outside the page (most
+     often a browser extension) and reports only "Script error.". Those carry
+     nothing we can act on, so keep them out of the red problem box. */
+  window.addEventListener("error", function (e) {
+    if (e && e.message === "Script error." && !e.lineno && !e.filename) {
+      e.stopImmediatePropagation();
+      try { console.warn("Ignored a 'Script error.' with no details (usually from a browser extension)."); } catch (_) {}
+    }
+  }, true);
   var API = "https://script.google.com/macros/s/AKfycbylJDsnUM4CUs0YhufmovNpFu9Tk4U7jHsI9vuceFNjIbcpJjPKuSgbZKRFuSCZi-WlXA/exec";
   function post(fn, args) {
     return fetch(API, {
