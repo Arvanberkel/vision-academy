@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vision Academy | Vision Garage Doors</title>
+<meta name="theme-color" content="#122B50">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vision Academy">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23122B50'/%3E%3Crect y='55' width='64' height='9' fill='%2335B5AC'/%3E%3Ctext x='32' y='40' font-family='Arial' font-weight='bold' font-size='28' text-anchor='middle' fill='%23F0B429'%3EVA%3C/text%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;height:100%;background:#122B50}
+  #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#F0B429;font:700 20px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#122B50}
+  #load small{color:#cfd8e6;font-weight:400;font-size:14px;text-align:center;padding:0 20px;max-width:420px}
+  #load a,#load button{color:#35B5AC;font:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+  .bar{width:160px;height:4px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+  .bar i{display:block;width:40%;height:100%;background:#35B5AC;animation:s 1.1s ease-in-out infinite}
+  @keyframes s{0%{margin-left:-40%}100%{margin-left:100%}}
+</style>
+</head>
+<body>
+<div id="load">Vision Academy<div class="bar" id="bar"><i></i></div><small id="msg" hidden></small></div>
+
+<!-- Stand-in for Google's google.script.run. The app's code calls the server
+     through google.script.run; here each call becomes a request to the Apps
+     Script web app's doPost. This script is copied into the app page. -->
+<script id="va-bridge">
+(function () {
+  var API = "https://script.google.com/macros/s/AKfycbylJDsnUM4CUs0YhufmovNpFu9Tk4U7jHsI9vuceFNjIbcpJjPKuSgbZKRFuSCZi-WlXA/exec";
+  function post(fn, args) {
+    return fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ fn: fn, args: args || [] })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("Couldn't reach Vision Academy (" + r.status + "). Check your connection and try again.");
+      return r.json();
+    }, function () {
+      throw new Error("Couldn't reach Vision Academy. Check your connection and try again.");
+    }).then(function (o) {
+      if (!o || !o.ok) throw new Error((o && o.error) || "Something went wrong. Try again.");
+      return o.result;
+    });
+  }
+  function runner(ok, fail, uo) {
+    return new Proxy({}, {
+      get: function (_, name) {
+        if (name === "withSuccessHandler") return function (f) { return runner(f, fail, uo); };
+        if (name === "withFailureHandler") return function (f) { return runner(ok, f, uo); };
+        if (name === "withUserObject") return function (o) { return runner(ok, fail, o); };
+        if (typeof name !== "string" || name === "then") return undefined;
+        return function () {
+          post(name, [].slice.call(arguments)).then(
+            function (r) { if (ok) ok(r, uo); },
+            function (e) { if (fail) fail(e, uo); }
+          );
+        };
+      }
+    });
+  }
+  var noop = function () {};
+  window.google = window.google || {};
+  window.google.script = {
+    run: runner(null, null, undefined),
+    host: { close: noop, setHeight: noop, setWidth: noop, editor: { focus: noop } },
+    history: { push: noop, replace: noop, setChangeHandler: noop },
+    url: { getLocation: function (cb) { cb({ hash: location.hash.slice(1), parameter: {}, parameters: {} }); } }
+  };
+  window.VA_post = post;
+  window.VA_API = API;
+})();
+</script>
+
+<script>
+(function () {
+  var msg = document.getElementById("msg");
+  function trouble(text) {
+    document.getElementById("bar").hidden = true;
+    msg.hidden = false;
+    msg.innerHTML = "";
+    msg.appendChild(document.createTextNode(text + " "));
+    var b = document.createElement("button"); b.textContent = "Try again"; b.onclick = function () { location.reload(); };
+    msg.appendChild(b);
+    msg.appendChild(document.createTextNode(" or "));
+    var a = document.createElement("a"); a.href = window.VA_API; a.target = "_top"; a.textContent = "open the Google version";
+    msg.appendChild(a);
+    msg.appendChild(document.createTextNode("."));
+  }
+  var slow = setTimeout(function () {
+    msg.hidden = false; msg.textContent = "Still loading. This can take a few seconds on a slow connection.";
+  }, 10000);
+
+  window.VA_post("__app").then(function (html) {
+    clearTimeout(slow);
+    if (!html || html.indexOf("<") < 0) throw new Error("Vision Academy sent back an empty page.");
+    var bridge = "<script>" + document.getElementById("va-bridge").textContent + "<\/script>";
+    var i = html.search(/<head[^>]*>/i);
+    if (i >= 0) {
+      var end = html.indexOf(">", i) + 1;
+      html = html.slice(0, end) + bridge + html.slice(end);
+    } else {
+      html = bridge + html;
+    }
+    document.open();
+    document.write(html);
+    document.close();
+  }).catch(function (e) {
+    clearTimeout(slow);
+    trouble((e && e.message) || "Couldn't load Vision Academy.");
+  });
+})();
+</script>
+</body>
+</html>
